@@ -18,17 +18,20 @@ static BOOL Enabled(NSString *key, BOOL fallback) { return [Prefs()[key] respond
 static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] respondsToSelector:@selector(floatValue)] ? [Prefs()[key] floatValue] : fallback; }
 
 @interface CCUIControlCenterViewController : UIViewController @end
+@interface SBControlCenterController : UIViewController @end
 
 @interface LCCPageController : UIViewController <UIScrollViewDelegate>
 @property(nonatomic,strong) UIScrollView *pages;
 @property(nonatomic,strong) UIPageControl *dots;
 @property(nonatomic,strong) UIButton *editButton;
 @property(nonatomic,strong) UIButton *addButton;
+@property(nonatomic,weak) UIButton *launcher;
 @property(nonatomic,strong) UIVisualEffectView *glass;
 @property(nonatomic,strong) NSMutableArray<UIButton *> *cards;
 @property(nonatomic,assign,getter=isEditing) BOOL editing;
 - (void)showPage;
 - (void)hidePage;
+- (void)launchEditor;
 - (void)rebuildCards;
 @end
 
@@ -84,6 +87,10 @@ static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] re
     self.editButton.backgroundColor = self.editing ? [UIColor colorWithWhite:1 alpha:0.20] : UIColor.clearColor;
     for (UIButton *card in self.cards) card.alpha = self.editing ? 0.72 : 1.0;
 }
+- (void)launchEditor {
+    [self showPage];
+    if (!self.editing) [self toggleEditMode];
+}
 - (void)showAddMenu {
     NSArray *names = @[@"Odak", @"Parlaklık", @"Fener", @"Kamera", @"Wi-Fi", @"Bluetooth", @"Ekran Kaydı", @"Ayarlar"];
     UIAlertController *menu = [UIAlertController alertControllerWithTitle:@"Kart ekle" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
@@ -128,8 +135,8 @@ static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] re
     self.pages.contentSize = CGSizeMake(self.view.bounds.size.width, 72 + ceil(shown/2.0)*(106*tile + gap) + 24);
     for (UIButton *card in self.cards) card.alpha = self.editing ? 0.72 : 1.0;
 }
-- (void)showPage { self.view.hidden = NO; self.view.alpha = 1; }
-- (void)hidePage { self.view.hidden = YES; }
+- (void)showPage { self.view.hidden = NO; self.view.alpha = 1; self.launcher.hidden = YES; }
+- (void)hidePage { self.view.hidden = YES; self.launcher.hidden = NO; }
 - (void)activateCard:(UIButton *)sender {
     if (self.editing) {
         SetPref([NSString stringWithFormat:@"ShowTile%ld", (long)sender.tag], @NO);
@@ -158,14 +165,24 @@ static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] re
 }
 @end
 
-static void LCCShowPage(CCUIControlCenterViewController *controller, BOOL show) {
-    LCCPageController *page = objc_getAssociatedObject(controller, @selector(viewDidLoad));
+static char kLCCPageKey;
+static char kLCCLauncherKey;
+static BOOL LCCHasControlCenterParent(UIViewController *controller) {
+    UIViewController *parent = controller.parentViewController;
+    while (parent) {
+        if ([NSStringFromClass(parent.class) isEqualToString:@"SBControlCenterController"]) return YES;
+        parent = parent.parentViewController;
+    }
+    return NO;
+}
+static void LCCShowPage(UIViewController *controller, BOOL show) {
+    LCCPageController *page = objc_getAssociatedObject(controller, &kLCCPageKey);
     if (!page) {
         page = [LCCPageController new];
         page.view.frame = controller.view.bounds;
         page.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         page.view.hidden = YES;
-        objc_setAssociatedObject(controller, @selector(viewDidLoad), page, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(controller, &kLCCPageKey, page, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [controller addChildViewController:page];
         [controller.view addSubview:page.view];
         [page didMoveToParentViewController:controller];
@@ -176,6 +193,22 @@ static void LCCShowPage(CCUIControlCenterViewController *controller, BOOL show) 
         up.direction = UISwipeGestureRecognizerDirectionUp;
         [page.view addGestureRecognizer:up];
     }
+    UIButton *launcher = objc_getAssociatedObject(controller, &kLCCLauncherKey);
+    if (!launcher) {
+        launcher = [UIButton buttonWithType:UIButtonTypeSystem];
+        launcher.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleBottomMargin;
+        [launcher setTitle:@"✎" forState:UIControlStateNormal];
+        [launcher setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        launcher.titleLabel.font = [UIFont systemFontOfSize:25 weight:UIFontWeightMedium];
+        launcher.backgroundColor = [UIColor colorWithWhite:0 alpha:0.28];
+        launcher.layer.cornerRadius = 22;
+        launcher.frame = CGRectMake(controller.view.bounds.size.width - 56, controller.view.safeAreaInsets.top + 8, 44, 44);
+        [launcher addTarget:page action:@selector(launchEditor) forControlEvents:UIControlEventTouchUpInside];
+        [controller.view addSubview:launcher];
+        page.launcher = launcher;
+        objc_setAssociatedObject(controller, &kLCCLauncherKey, launcher, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    launcher.hidden = show;
     if (show) [page showPage]; else [page hidePage];
 }
 
@@ -199,7 +232,13 @@ static void LCCShowPage(CCUIControlCenterViewController *controller, BOOL show) 
         }
     }
 }
-- (void)viewDidAppear:(BOOL)animated { %orig; LCCShowPage(self, NO); }
+- (void)viewDidAppear:(BOOL)animated { %orig; if (!LCCHasControlCenterParent(self)) LCCShowPage(self, NO); }
+%end
+%hook SBControlCenterController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    if (!LCCHasControlCenterParent(self)) LCCShowPage(self, NO);
+}
 %end
 %end
 
@@ -208,7 +247,7 @@ static const void *kOffLabelKey = &kOffLabelKey;
 static void LCCUpdateSwitchLabels(UISwitch *sw) {
     UILabel *onLabel = objc_getAssociatedObject(sw, kOnLabelKey);
     UILabel *offLabel = objc_getAssociatedObject(sw, kOffLabelKey);
-    if (!Enabled(@"SwitchLabels", NO)) {
+    if (!Enabled(@"SwitchLabels", YES)) {
         [onLabel removeFromSuperview]; [offLabel removeFromSuperview];
         objc_setAssociatedObject(sw, kOnLabelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(sw, kOffLabelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

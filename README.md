@@ -4,9 +4,9 @@ Theos source project for an iOS 12 rootful jailbreak tweak, prepared as a source
 
 ## Included in this source
 
-- Adds a translucent second Control Center page; swipe down on the open Control Center to show it and swipe up to return.
+- Adds a visible pencil button to open the second Control Center page; swipe up on that page to return.
 - Uses large, rounded glass-style cards on that page and lets Settings adjust card size, icon size, and corner radius.
-- Adds a pencil button that opens the LiquidCC12 settings pane.
+- The pencil enters edit mode; tap a visible card to remove it and use `+` to add cards back.
 - Lets Settings show or hide the cards on the added page.
 - Adds optional ON/OFF text labels over `UISwitch` controls.
 - The pencil enters edit mode on the added page: tap cards to remove them and use `+` to add them back. Settings also has per-card visibility controls and sizing sliders.
@@ -27,13 +27,13 @@ The generated Debian package appears under `packages/`. No compiled `.deb` is in
 - The added page contains its own shortcut cards; it does not move Apple's native Control Center modules between pages. The Wi-Fi, Bluetooth, brightness, focus, and recording cards currently open the relevant Settings areas rather than replacing native toggles. The torch and camera cards have direct actions. Editing applies to the added page; Apple's first page remains native.
 - iOS 12's private Control Center view hierarchy differs across point releases and device models. The glass treatment on native module surfaces is best-effort and needs testing on the target phone.
 - `UISwitch` custom on/off images may not render on every system switch. The tweak's visual switch-label behavior needs on-device validation.
-- Swipe-down page opening can compete with iOS's native Control Center dismissal gesture on some devices. If it does, the gesture region/priority needs adjustment for that device.
 - This workspace has no iOS/Theos toolchain, so the source has not been compiled or installed. Do not treat it as a tested package yet.
 
 ## Folder layout
 
 - `Tweak.xm` — SpringBoard and UISwitch hooks
 - `preferences/` — PreferenceLoader bundle and settings plist
+- `layout/` — PreferenceLoader entry installed in the package root
 - `control`, `Makefile` — rootful Debian package metadata and Theos build targets
 
 ## Compatibility

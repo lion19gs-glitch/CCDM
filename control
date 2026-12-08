@@ -1,6 +1,6 @@
 Package: com.codex.liquidcc12
 Name: LiquidCC12
-Version: 0.1.1
+Version: 0.1.2
 Architecture: iphoneos-arm
 Description: Large, vertically paged Liquid Glass style Control Center for iOS 12.
 Maintainer: Local Builder

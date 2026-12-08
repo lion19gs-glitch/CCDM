@@ -19,7 +19,7 @@
     { cell = PSSwitchCell; label = "Ekran Kaydı"; key = ShowTile6; default = 1; },
     { cell = PSSwitchCell; label = "Ayarlar"; key = ShowTile7; default = 1; },
     { cell = PSGroupCell; label = "Sistem Anahtarları"; },
-    { cell = PSSwitchCell; label = "ON/OFF Etiketleri"; key = SwitchLabels; default = 0; },
+    { cell = PSSwitchCell; label = "ON/OFF Etiketleri"; key = SwitchLabels; default = 1; },
     { cell = PSGroupCell; footerText = "Ayar değişiklikleri SpringBoard yeniden başlatıldığında uygulanır."; }
   );
 }
