@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
 
 static NSString *const kChanged = @"com.codex.liquidcc12/preferences.changed";
@@ -101,7 +102,12 @@ static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] re
     NSInteger i = sender.tag;
     if (i == 2) {
         AVCaptureDevice *device = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
-        if ([device hasTorch] && [device lockForConfiguration:nil]) { device.torchMode = device.torchMode == AVCaptureTorchModeOn ? AVCaptureTorchModeOff : AVCaptureTorchModeOn; [device unlockForConfiguration]; }
+        if ([device hasTorch] && [device lockForConfiguration:nil]) {
+            // AVCaptureTorchMode uses 0 = Off and 1 = On. Numeric enum values
+            // avoid SDKs whose AVFoundation headers omit the named constants.
+            device.torchMode = (AVCaptureTorchMode)(device.torchMode == (AVCaptureTorchMode)1 ? 0 : 1);
+            [device unlockForConfiguration];
+        }
         return;
     }
     if (i < urls.count && [urls[i] length]) {
