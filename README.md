@@ -20,7 +20,7 @@ Build on Ubuntu with Theos installed and an iOS SDK available, or push this fold
 make package
 ```
 
-The generated Debian package appears under `packages/`. No compiled `.deb` is included in this source folder. After pushing this folder as a repository, run the workflow from the Actions tab and download its `LiquidCC12-rootful-deb` artifact.
+The generated Debian package appears under `packages/`. No compiled `.deb` is included in this source folder. The Ubuntu workflow checks that the tweak library, injection filter, PreferenceLoader entry, and preference resources are actually inside the `.deb` before uploading it. After pushing this folder as a repository, run the workflow from the Actions tab and download its `LiquidCC12-rootful-deb` artifact.
 
 ## Current limitations
 

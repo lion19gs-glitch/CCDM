@@ -15,7 +15,20 @@ jobs:
       - name: Set up Theos
         uses: Randomblock1/theos-action@v1
       - name: Build package
-        run: make clean package FINALPACKAGE=1
+        run: |
+          mkdir -p packages
+          find packages -maxdepth 1 -type f -name '*.deb' -delete
+          make clean package FINALPACKAGE=1
+      - name: Verify tweak files are packaged
+        run: |
+          deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$deb"
+          dpkg-deb --contents "$deb" | tee package-files.txt
+          grep -F 'Library/MobileSubstrate/DynamicLibraries/LiquidCC12.dylib' package-files.txt
+          grep -F 'Library/MobileSubstrate/DynamicLibraries/LiquidCC12.plist' package-files.txt
+          grep -F 'Library/PreferenceLoader/Preferences/LiquidCC12Prefs.plist' package-files.txt
+          grep -E 'Library/PreferenceBundles/LiquidCC12Prefs.bundle/.*/?Root.plist|Library/PreferenceBundles/LiquidCC12Prefs.bundle/Root.plist' package-files.txt
+          grep -F 'Library/PreferenceBundles/LiquidCC12Prefs.bundle/Info.plist' package-files.txt
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
         with:
