@@ -7,6 +7,13 @@ static NSDictionary *Prefs(void) {
     NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.codex.liquidcc12.plist"];
     return d ?: @{};
 }
+static void SetPref(NSString *key, id value) {
+    NSMutableDictionary *d = [Prefs() mutableCopy];
+    d[key] = value;
+    [d writeToFile:@"/var/mobile/Library/Preferences/com.codex.liquidcc12.plist" atomically:YES];
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, CFSTR("com.codex.liquidcc12"));
+    CFPreferencesAppSynchronize(CFSTR("com.codex.liquidcc12"));
+}
 static BOOL Enabled(NSString *key, BOOL fallback) { return [Prefs()[key] respondsToSelector:@selector(boolValue)] ? [Prefs()[key] boolValue] : fallback; }
 static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] respondsToSelector:@selector(floatValue)] ? [Prefs()[key] floatValue] : fallback; }
 
@@ -16,9 +23,13 @@ static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] re
 @property(nonatomic,strong) UIScrollView *pages;
 @property(nonatomic,strong) UIPageControl *dots;
 @property(nonatomic,strong) UIButton *editButton;
+@property(nonatomic,strong) UIButton *addButton;
 @property(nonatomic,strong) UIVisualEffectView *glass;
+@property(nonatomic,strong) NSMutableArray<UIButton *> *cards;
+@property(nonatomic,assign,getter=isEditing) BOOL editing;
 - (void)showPage;
 - (void)hidePage;
+- (void)rebuildCards;
 @end
 
 @implementation LCCPageController
@@ -45,38 +56,7 @@ static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] re
     self.pages.layer.borderWidth = 1;
     self.pages.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.28].CGColor;
     self.pages.layer.masksToBounds = YES;
-    CGFloat gap = 14, inset = 18;
-    CGFloat cardWidth = (self.view.bounds.size.width - inset*2 - gap) / 2;
-    NSArray *symbols = @[@"☾", @"☼", @"◉", @"▣", @"⌁", @"◌", @"◷", @"⚙"];
-    NSArray *titles = @[@"Odak", @"Parlaklık", @"Fener", @"Kamera", @"Wi-Fi", @"Bluetooth", @"Kayıt", @"Ayarlar"];
-    CGFloat tile = Number(@"TileScale", 1.0);
-    CGFloat icon = Number(@"IconScale", 1.0);
-    NSInteger shown = 0;
-    for (NSInteger i = 0; i < titles.count; i++) {
-        NSString *key = [NSString stringWithFormat:@"ShowTile%ld", (long)i];
-        if (!Enabled(key, YES)) continue;
-        NSInteger row = shown / 2, col = shown % 2;
-        CGFloat x = inset + col*(cardWidth + gap), y = 72 + row*(106*tile + gap);
-        UIButton *card = [UIButton buttonWithType:UIButtonTypeCustom];
-        card.frame = CGRectMake(x, y, cardWidth, 106*tile);
-        card.tag = i;
-        card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.19];
-        card.layer.cornerRadius = Number(@"CornerRadius", 30) * 0.72;
-        card.layer.borderWidth = 1;
-        card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.30].CGColor;
-        [card addTarget:self action:@selector(activateCard:) forControlEvents:UIControlEventTouchUpInside];
-        UILabel *symbol = [[UILabel alloc] initWithFrame:CGRectMake(0, 14, cardWidth, 45*icon)];
-        symbol.text = symbols[i]; symbol.font = [UIFont systemFontOfSize:34*icon weight:UIFontWeightMedium];
-        symbol.textAlignment = NSTextAlignmentCenter; symbol.textColor = UIColor.whiteColor;
-        [card addSubview:symbol];
-        UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(8, 61*tile, cardWidth-16, 30)];
-        title.text = titles[i]; title.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-        title.textAlignment = NSTextAlignmentCenter; title.textColor = UIColor.whiteColor;
-        [card addSubview:title];
-        [self.pages addSubview:card];
-        shown++;
-    }
-    self.pages.contentSize = CGSizeMake(self.view.bounds.size.width, 72 + ceil(shown/2.0)*(106*tile + gap) + 24);
+    [self rebuildCards];
     self.dots = [[UIPageControl alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - 38, self.view.bounds.size.width, 24)];
     self.dots.numberOfPages = 2;
     self.dots.currentPage = 1;
@@ -87,17 +67,75 @@ static CGFloat Number(NSString *key, CGFloat fallback) { return [Prefs()[key] re
     self.editButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleBottomMargin;
     [self.editButton setTitle:@"✎" forState:UIControlStateNormal];
     self.editButton.titleLabel.font = [UIFont systemFontOfSize:27 weight:UIFontWeightMedium];
-    [self.editButton addTarget:self action:@selector(openEditor) forControlEvents:UIControlEventTouchUpInside];
+    [self.editButton addTarget:self action:@selector(toggleEditMode) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.editButton];
+    self.addButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.addButton.frame = CGRectMake(14, 12, 46, 46);
+    self.addButton.hidden = YES;
+    [self.addButton setTitle:@"+" forState:UIControlStateNormal];
+    self.addButton.titleLabel.font = [UIFont systemFontOfSize:29 weight:UIFontWeightMedium];
+    [self.addButton addTarget:self action:@selector(showAddMenu) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.addButton];
 }
-- (void)openEditor {
-    NSURL *url = [NSURL URLWithString:@"prefs:root=LiquidCC12Prefs"];
-    UIApplication *app = UIApplication.sharedApplication;
-    if ([app canOpenURL:url]) [app openURL:url options:@{} completionHandler:nil];
+- (void)toggleEditMode {
+    self.editing = !self.editing;
+    [self.editButton setTitle:self.editing ? @"✓" : @"✎" forState:UIControlStateNormal];
+    self.addButton.hidden = !self.editing;
+    self.editButton.backgroundColor = self.editing ? [UIColor colorWithWhite:1 alpha:0.20] : UIColor.clearColor;
+    for (UIButton *card in self.cards) card.alpha = self.editing ? 0.72 : 1.0;
+}
+- (void)showAddMenu {
+    NSArray *names = @[@"Odak", @"Parlaklık", @"Fener", @"Kamera", @"Wi-Fi", @"Bluetooth", @"Ekran Kaydı", @"Ayarlar"];
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:@"Kart ekle" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSInteger i = 0; i < names.count; i++) {
+        NSString *key = [NSString stringWithFormat:@"ShowTile%ld", (long)i];
+        if (Enabled(key, YES)) continue;
+        [menu addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *a) { SetPref(key, @YES); [self rebuildCards]; }]];
+    }
+    [menu addAction:[UIAlertAction actionWithTitle:@"Vazgeç" style:UIAlertActionStyleCancel handler:nil]];
+    menu.popoverPresentationController.sourceView = self.addButton;
+    menu.popoverPresentationController.sourceRect = self.addButton.bounds;
+    [self presentViewController:menu animated:YES completion:nil];
+}
+- (void)rebuildCards {
+    for (UIView *view in self.pages.subviews) [view removeFromSuperview];
+    self.cards = [NSMutableArray array];
+    CGFloat gap = 14, inset = 18;
+    CGFloat cardWidth = (self.view.bounds.size.width - inset*2 - gap) / 2;
+    NSArray *symbols = @[@"☾", @"☼", @"◉", @"▣", @"⌁", @"◌", @"◷", @"⚙"];
+    NSArray *titles = @[@"Odak", @"Parlaklık", @"Fener", @"Kamera", @"Wi-Fi", @"Bluetooth", @"Kayıt", @"Ayarlar"];
+    CGFloat tile = Number(@"TileScale", 1.0), icon = Number(@"IconScale", 1.0);
+    NSInteger shown = 0;
+    for (NSInteger i = 0; i < titles.count; i++) {
+        NSString *key = [NSString stringWithFormat:@"ShowTile%ld", (long)i];
+        if (!Enabled(key, YES)) continue;
+        NSInteger row = shown / 2, col = shown % 2;
+        CGFloat x = inset + col*(cardWidth + gap), y = 72 + row*(106*tile + gap);
+        UIButton *card = [UIButton buttonWithType:UIButtonTypeCustom];
+        card.frame = CGRectMake(x, y, cardWidth, 106*tile); card.tag = i;
+        card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.19];
+        card.layer.cornerRadius = Number(@"CornerRadius", 30) * 0.72;
+        card.layer.borderWidth = 1; card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.30].CGColor;
+        [card addTarget:self action:@selector(activateCard:) forControlEvents:UIControlEventTouchUpInside];
+        UILabel *symbol = [[UILabel alloc] initWithFrame:CGRectMake(0, 14, cardWidth, 45*icon)];
+        symbol.text = symbols[i]; symbol.font = [UIFont systemFontOfSize:34*icon weight:UIFontWeightMedium];
+        symbol.textAlignment = NSTextAlignmentCenter; symbol.textColor = UIColor.whiteColor; [card addSubview:symbol];
+        UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(8, 61*tile, cardWidth-16, 30)];
+        title.text = titles[i]; title.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        title.textAlignment = NSTextAlignmentCenter; title.textColor = UIColor.whiteColor; [card addSubview:title];
+        [self.pages addSubview:card]; [self.cards addObject:card]; shown++;
+    }
+    self.pages.contentSize = CGSizeMake(self.view.bounds.size.width, 72 + ceil(shown/2.0)*(106*tile + gap) + 24);
+    for (UIButton *card in self.cards) card.alpha = self.editing ? 0.72 : 1.0;
 }
 - (void)showPage { self.view.hidden = NO; self.view.alpha = 1; }
 - (void)hidePage { self.view.hidden = YES; }
 - (void)activateCard:(UIButton *)sender {
+    if (self.editing) {
+        SetPref([NSString stringWithFormat:@"ShowTile%ld", (long)sender.tag], @NO);
+        [self rebuildCards];
+        return;
+    }
     NSArray *urls = @[@"App-prefs:root=DO_NOT_DISTURB", @"App-prefs:root=DISPLAY", @"", @"camera://", @"App-prefs:root=WIFI", @"App-prefs:root=Bluetooth", @"App-prefs:root=ControlCenter", @"App-prefs:"];
     NSInteger i = sender.tag;
     if (i == 2) {
@@ -165,24 +203,46 @@ static void LCCShowPage(CCUIControlCenterViewController *controller, BOOL show) 
 %end
 %end
 
+static const void *kOnLabelKey = &kOnLabelKey;
+static const void *kOffLabelKey = &kOffLabelKey;
+static void LCCUpdateSwitchLabels(UISwitch *sw) {
+    UILabel *onLabel = objc_getAssociatedObject(sw, kOnLabelKey);
+    UILabel *offLabel = objc_getAssociatedObject(sw, kOffLabelKey);
+    if (!Enabled(@"SwitchLabels", NO)) {
+        [onLabel removeFromSuperview]; [offLabel removeFromSuperview];
+        objc_setAssociatedObject(sw, kOnLabelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(sw, kOffLabelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (!onLabel) {
+        onLabel = [UILabel new]; onLabel.text = @"ON";
+        onLabel.font = [UIFont systemFontOfSize:8 weight:UIFontWeightBold];
+        onLabel.textColor = UIColor.whiteColor; onLabel.textAlignment = NSTextAlignmentCenter;
+        onLabel.userInteractionEnabled = NO; onLabel.backgroundColor = UIColor.clearColor;
+        [sw addSubview:onLabel]; objc_setAssociatedObject(sw, kOnLabelKey, onLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (!offLabel) {
+        offLabel = [UILabel new]; offLabel.text = @"OFF";
+        offLabel.font = [UIFont systemFontOfSize:8 weight:UIFontWeightBold];
+        offLabel.textColor = [UIColor colorWithWhite:0.32 alpha:1]; offLabel.textAlignment = NSTextAlignmentCenter;
+        offLabel.userInteractionEnabled = NO; offLabel.backgroundColor = UIColor.clearColor;
+        [sw addSubview:offLabel]; objc_setAssociatedObject(sw, kOffLabelKey, offLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    CGSize onSize = [onLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, sw.bounds.size.height)];
+    CGSize offSize = [offLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, sw.bounds.size.height)];
+    CGFloat y = (sw.bounds.size.height - MAX(onSize.height, offSize.height)) / 2.0;
+    onLabel.frame = CGRectMake(2, y, onSize.width + 2, onSize.height);
+    offLabel.frame = CGRectMake(sw.bounds.size.width - offSize.width - 3, y, offSize.width + 1, offSize.height);
+    onLabel.hidden = !sw.on; offLabel.hidden = sw.on;
+    onLabel.layer.zPosition = 3; offLabel.layer.zPosition = 3;
+}
 %group SwitchLabels
 %hook UISwitch
+- (void)layoutSubviews { %orig; LCCUpdateSwitchLabels(self); }
+- (void)setOn:(BOOL)on animated:(BOOL)animated { %orig; LCCUpdateSwitchLabels(self); }
 - (void)didMoveToWindow {
     %orig;
-    if (!Enabled(@"SwitchLabels", NO)) { self.onImage = nil; self.offImage = nil; return; }
-    // iOS 12's native accessibility labels use 1/0. These custom images add the
-    // requested ON/OFF text while retaining the system's thumb and hit target.
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(36, 20), NO, 0);
-    NSDictionary *attrs = @{NSFontAttributeName:[UIFont systemFontOfSize:9 weight:UIFontWeightBold], NSForegroundColorAttributeName:UIColor.whiteColor};
-    [@"ON" drawAtPoint:CGPointMake(2, 5) withAttributes:attrs];
-    UIImage *on = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(36, 20), NO, 0);
-    [@"OFF" drawAtPoint:CGPointMake(16, 5) withAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:8 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor darkGrayColor]}];
-    UIImage *off = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    self.onImage = on;
-    self.offImage = off;
+    LCCUpdateSwitchLabels(self);
 }
 %end
 %end

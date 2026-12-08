@@ -1,17 +1,11 @@
-ARCHS = arm64 arm64e
-TARGET = iphone:clang:latest:12.0
-THEOS_PACKAGE_SCHEME =
-INSTALL_TARGET_PROCESSES = SpringBoard Preferences
-
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = LiquidCC12
-LiquidCC12_FILES = Tweak.xm
-LiquidCC12_CFLAGS = -fobjc-arc
-LiquidCC12_FRAMEWORKS = UIKit QuartzCore AVFoundation
-LiquidCC12_LIBRARIES = objc
+BUNDLE_NAME = LiquidCC12Prefs
+LiquidCC12Prefs_FILES = LCCRootListController.m
+LiquidCC12Prefs_FRAMEWORKS = UIKit
+LiquidCC12Prefs_PRIVATE_FRAMEWORKS = Preferences
+LiquidCC12Prefs_INSTALL_PATH = /Library/PreferenceBundles
+LiquidCC12Prefs_CFLAGS = -fobjc-arc
+THEOS_LAYOUT_DIR = layout
 
-include $(THEOS_MAKE_PATH)/tweak.mk
-
-SUBPROJECTS += preferences
-include $(THEOS_MAKE_PATH)/aggregate.mk
+include $(THEOS_MAKE_PATH)/bundle.mk

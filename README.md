@@ -8,22 +8,23 @@ Theos source project for an iOS 12 rootful jailbreak tweak, prepared as a source
 - Uses large, rounded glass-style cards on that page and lets Settings adjust card size, icon size, and corner radius.
 - Adds a pencil button that opens the LiquidCC12 settings pane.
 - Lets Settings show or hide the cards on the added page.
-- Adds optional ON/OFF text images to `UISwitch` controls.
+- Adds optional ON/OFF text labels over `UISwitch` controls.
+- The pencil enters edit mode on the added page: tap cards to remove them and use `+` to add them back. Settings also has per-card visibility controls and sizing sliders.
 - Keeps the original iOS Control Center underneath, including its native controls.
 
 ## Build
 
-Build on macOS or Linux with Theos installed and an iOS 12 SDK available:
+Build on Ubuntu with Theos installed and an iOS SDK available, or push this folder to GitHub and run the included Ubuntu Actions workflow:
 
 ```sh
 make package
 ```
 
-The generated Debian package appears under `packages/`. No compiled `.deb` is included in this source folder. A GitHub Actions workflow is included at `.github/workflows/build.yml`; after pushing this folder as a repository, run the workflow from the Actions tab and download its `LiquidCC12-rootful-deb` artifact.
+The generated Debian package appears under `packages/`. No compiled `.deb` is included in this source folder. After pushing this folder as a repository, run the workflow from the Actions tab and download its `LiquidCC12-rootful-deb` artifact.
 
 ## Current limitations
 
-- The added page contains its own shortcut cards; it does not move Apple's native Control Center modules between pages. The Wi-Fi, Bluetooth, brightness, focus, and recording cards currently open the relevant Settings areas rather than replacing native toggles. The torch and camera cards have direct actions.
+- The added page contains its own shortcut cards; it does not move Apple's native Control Center modules between pages. The Wi-Fi, Bluetooth, brightness, focus, and recording cards currently open the relevant Settings areas rather than replacing native toggles. The torch and camera cards have direct actions. Editing applies to the added page; Apple's first page remains native.
 - iOS 12's private Control Center view hierarchy differs across point releases and device models. The glass treatment on native module surfaces is best-effort and needs testing on the target phone.
 - `UISwitch` custom on/off images may not render on every system switch. The tweak's visual switch-label behavior needs on-device validation.
 - Swipe-down page opening can compete with iOS's native Control Center dismissal gesture on some devices. If it does, the gesture region/priority needs adjustment for that device.

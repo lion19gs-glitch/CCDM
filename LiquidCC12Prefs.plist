@@ -1,0 +1,4 @@
+{
+  Filter = { Bundles = ( "com.apple.Preferences" ); };
+  entry = { bundle = "LiquidCC12Prefs"; cell = PSLinkCell; label = "LiquidCC12"; icon = "SettingsIcon"; };
+}
