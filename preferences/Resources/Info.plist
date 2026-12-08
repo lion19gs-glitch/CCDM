@@ -1,0 +1,7 @@
+{
+  CFBundleIdentifier = "com.codex.liquidcc12prefs";
+  CFBundleName = "LiquidCC12";
+  CFBundleExecutable = "LiquidCC12Prefs";
+  CFBundlePackageType = BNDL;
+  MinimumOSVersion = "12.0";
+}

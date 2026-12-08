@@ -1,0 +1,25 @@
+{
+  title = "LiquidCC12";
+  defaults = "com.codex.liquidcc12";
+  strings = "Root";
+  specifiers = (
+    { cell = PSGroupCell; label = "Denetim Merkezi"; },
+    { cell = PSSwitchCell; label = "Tweak Etkin"; key = Enabled; default = 1; },
+    { cell = PSSwitchCell; label = "Liquid Glass Görünümü"; key = LiquidGlass; default = 1; },
+    { cell = PSSliderCell; label = "Cam Köşe Yuvarlaklığı"; key = CornerRadius; default = 28; min = 12; max = 42; },
+    { cell = PSSliderCell; label = "Simge Boyutu"; key = IconScale; default = 1.0; min = 0.8; max = 1.6; },
+    { cell = PSSliderCell; label = "Kart Boyutu"; key = TileScale; default = 1.0; min = 0.8; max = 1.5; },
+    { cell = PSGroupCell; label = "İkinci Sayfa Kartları"; },
+    { cell = PSSwitchCell; label = "Odak"; key = ShowTile0; default = 1; },
+    { cell = PSSwitchCell; label = "Parlaklık"; key = ShowTile1; default = 1; },
+    { cell = PSSwitchCell; label = "Fener"; key = ShowTile2; default = 1; },
+    { cell = PSSwitchCell; label = "Kamera"; key = ShowTile3; default = 1; },
+    { cell = PSSwitchCell; label = "Wi-Fi"; key = ShowTile4; default = 1; },
+    { cell = PSSwitchCell; label = "Bluetooth"; key = ShowTile5; default = 1; },
+    { cell = PSSwitchCell; label = "Ekran Kaydı"; key = ShowTile6; default = 1; },
+    { cell = PSSwitchCell; label = "Ayarlar"; key = ShowTile7; default = 1; },
+    { cell = PSGroupCell; label = "Sistem Anahtarları"; },
+    { cell = PSSwitchCell; label = "ON/OFF Etiketleri"; key = SwitchLabels; default = 0; },
+    { cell = PSGroupCell; footerText = "Ayar değişiklikleri SpringBoard yeniden başlatıldığında uygulanır."; }
+  );
+}
